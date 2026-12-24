@@ -1,0 +1,495 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Почему давление газа не дрожит</title>
+<style>
+:root{
+  color-scheme:light;
+  --bg:#e9eff0; --panel:#fbfdfd; --ink:#13262d; --muted:#51666e; --line:#c5d2d5;
+  --measure:#0a6a78; --theory:#c4490c; --hit:#8fa5ac; --control:#dde7e9;
+  --c0:#2b62c4; --c1:#1c8fa8; --c2:#5b8f3a; --c3:#c98a12; --c4:#cf3f2a;
+  --piston:#0a6a78; --rod:#b4c3c8; --onaccent:#ffffff;
+}
+@media (prefers-color-scheme:dark){:root{
+  color-scheme:dark;
+  --bg:#122026; --panel:#1a2c33; --ink:#e6f0f2; --muted:#a0b5bc; --line:#3a515a;
+  --measure:#5cc8d6; --theory:#ff9a5c; --hit:#5d767f; --control:#28404a;
+  --c0:#7aa5ff; --c1:#5cc8d6; --c2:#9fd277; --c3:#f0bd55; --c4:#ff8069;
+  --piston:#5cc8d6; --rod:#7f969e; --onaccent:#10242a;
+}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Avenir Next","Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;font-variant-numeric:tabular-nums}
+.wrap{max-width:1440px;margin:0 auto;padding:18px 20px 40px}
+h1{font-size:clamp(24px,3vw,34px);line-height:1.15;margin:0 0 4px;font-weight:700;letter-spacing:-.01em}
+h2{font-size:17px;margin:0 0 6px;font-weight:650}
+p{margin:0 0 10px}
+.lead{color:var(--muted);max-width:78ch;margin-bottom:14px}
+button,select{font:inherit;color:inherit}
+button{cursor:pointer;border:1px solid var(--line);background:var(--panel);border-radius:6px;padding:8px 12px;min-height:40px}
+button:hover{border-color:var(--measure)}
+button:disabled{opacity:.55;cursor:default}
+button.main,button[aria-pressed=true]{background:var(--measure);border-color:var(--measure);color:var(--onaccent)}
+:focus-visible{outline:3px solid var(--theory);outline-offset:2px}
+.presets{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:8px}
+.note{min-height:3em;max-width:100ch;margin:0 0 12px}
+.grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;align-items:start}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:4px;padding:14px 16px;margin-bottom:16px;min-width:0}
+canvas{display:block;width:100%}
+#box{height:370px;touch-action:pan-y;cursor:grab}
+#box:active{cursor:grabbing}
+#chart{height:250px}#noise{height:230px}#dial{height:180px}
+.legend{display:flex;flex-wrap:wrap;gap:4px 16px;font-size:14px;color:var(--muted)}
+.legend i{display:inline-block;width:18px;height:4px;vertical-align:middle;margin-right:6px}
+.legend i.dot{width:9px;height:9px;border-radius:50%}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.ctl{display:grid;grid-template-columns:1fr auto;gap:0 12px;margin-bottom:10px}
+.ctl output{font-weight:650}
+.ctl input{grid-column:1/-1;width:100%;height:28px;accent-color:var(--measure)}
+.gauge{display:grid;grid-template-columns:240px minmax(0,1fr);gap:16px;align-items:center}
+dl{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:3px 12px;margin:0}
+dt{color:var(--muted)}dd{margin:0;font-weight:650;text-align:right;white-space:nowrap}
+.m{color:var(--measure)}.t{color:var(--theory)}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:right;padding:6px 10px;border-bottom:1px solid var(--line);white-space:nowrap}
+th:first-child,td:first-child{text-align:left}
+th{color:var(--muted);font-weight:500}
+.theory{display:grid;grid-template-columns:1fr 1fr;gap:8px 36px}
+.theory>div{max-width:72ch}
+.f{font-family:"STIX Two Text","Cambria Math",Cambria,"Times New Roman",serif;font-size:1.12em;white-space:nowrap}
+.fb{display:block;margin:6px 0 10px;white-space:normal}
+sub,sup{line-height:0;font-size:.72em}
+ul{margin:0;padding-left:20px}li{margin-bottom:5px}
+@media(min-width:901px){.presets{display:grid;grid-template-columns:repeat(5,minmax(0,1fr))}}
+@media(min-width:901px) and (max-width:1260px){.gauge{grid-template-columns:minmax(0,1fr)}}
+.hint{color:var(--theory);margin:10px 0 0;font-weight:600}
+.hint:empty{display:none}
+.speeds{display:inline-flex;gap:5px;align-items:center}.speeds i.dot{margin:0}
+@media(max-width:900px){.grid,.theory{grid-template-columns:minmax(0,1fr)}.wrap{padding:14px 12px 30px}#box{height:310px}}
+@media(max-width:620px){.gauge{grid-template-columns:minmax(0,1fr)}.panel{padding:12px}dl{font-size:15px}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<h1>Почему давление газа не дрожит</h1>
+<p class="lead">Давление складывается из отдельных ударов молекул о поршень. Здесь каждый удар посчитан. Меняйте число молекул и смотрите, как из случайных толчков получается ровное давление.</p>
+
+<div class="presets" id="presets" role="group" aria-label="Готовые опыты"></div>
+<p class="note" id="note" aria-live="polite"></p>
+
+<div class="grid">
+<div>
+  <section class="panel">
+    <h2>Сосуд с газом</h2>
+    <canvas id="box" role="img" aria-label="Прозрачная труба с молекулами газа, закрытая подвижным поршнем со штоком"></canvas>
+    <div class="legend" id="speedLegend"></div>
+    <div class="row" style="margin-top:10px">
+      <button id="pause" class="main">Пауза</button>
+      <button id="resetStat">Начать измерение заново</button>
+      <button id="resetView">Вернуть вид</button>
+    </div>
+    <p class="hint" id="pauseHint" aria-live="polite"></p>
+  </section>
+  <section class="panel">
+    <h2>Условия опыта</h2>
+    <div class="ctl"><label for="sN">Число молекул N</label><output id="oN"></output><input id="sN" type="range" min="0" max="1000" step="1"></div>
+    <div class="ctl"><label for="sT">Температура T</label><output id="oT"></output><input id="sT" type="range" min="200" max="600" step="5"></div>
+    <div class="ctl"><label for="sL">Длина сосуда L (объём V = S·L)</label><output id="oL"></output><input id="sL" type="range" min="50" max="150" step="1"></div>
+    <div class="ctl"><label for="sW">Время усреднения манометра τ</label><output id="oW"></output><input id="sW" type="range" min="10" max="100" step="5"></div>
+    <div class="ctl"><label for="sR">Скорость показа</label><output id="oR"></output><input id="sR" type="range" min="0" max="100" step="1"></div>
+    <div class="row"><label for="gas">Газ</label><select id="gas" style="padding:8px;border-radius:6px;border:1px solid var(--line);background:var(--panel);min-height:40px"></select></div>
+  </section>
+</div>
+
+<div>
+  <section class="panel">
+    <div class="gauge">
+      <div><h2>Манометр</h2><canvas id="dial" role="img" aria-label="Стрелочный манометр"></canvas></div>
+      <dl>
+        <dt>Давление сейчас</dt><dd class="m" id="rP"></dd>
+        <dt>Среднее за опыт</dt><dd class="m" id="rA"></dd>
+        <dt>Теория, NkT/V</dt><dd class="t" id="rTh"></dd>
+        <dt>Расхождение с теорией</dt><dd id="rE"></dd>
+        <dt>Погрешность среднего, ±1σ</dt><dd id="rS"></dd>
+        <dt>Ударов за время τ</dt><dd id="rK"></dd>
+        <dt>Дрожание измеренное</dt><dd class="m" id="rD"></dd>
+        <dt>Дрожание по оценке</dt><dd class="t" id="rDt"></dd>
+        <dt>Длительность опыта</dt><dd id="rTime"></dd>
+      </dl>
+    </div>
+  </section>
+  <section class="panel">
+    <h2>Давление на поршень от времени</h2>
+    <canvas id="chart" role="img" aria-label="График давления от времени"></canvas>
+    <div class="legend"><span><i style="background:var(--measure)"></i>показания манометра</span><span><i style="background:var(--theory)"></i>p = NkT/V</span><span><i style="background:var(--hit)"></i>импульс ударов за 2 пс (условный масштаб)</span></div>
+  </section>
+  <section class="panel">
+    <h2>Дрожание давления при разном числе молекул</h2>
+    <canvas id="noise" role="img" aria-label="График относительного дрожания давления от числа молекул"></canvas>
+    <div class="legend" style="margin-bottom:10px"><span><i style="background:var(--theory)"></i>оценка 1,13/√K</span><span><i class="dot" style="background:var(--measure)"></i>серия опытов</span><span><i class="dot" style="background:var(--c4)"></i>текущий опыт</span></div>
+    <button id="series">Снять серию при 9 значениях N</button>
+    <p class="hint" id="seriesMsg" aria-live="polite"></p>
+  </section>
+</div>
+</div>
+
+<section class="panel">
+  <div class="row" style="justify-content:space-between;margin-bottom:8px"><h2 style="margin:0">Журнал измерений</h2><div class="row"><button id="rec" class="main">Записать опыт</button><button id="clr">Очистить журнал</button></div></div>
+  <div class="scroll"><table><thead><tr><th>Газ</th><th>N</th><th>T, К</th><th>V, нм³</th><th>τ, нс</th><th>p среднее, Па</th><th>NkT/V, Па</th><th>расхождение</th><th>дрожание</th></tr></thead><tbody id="log"></tbody></table></div>
+</section>
+
+<section class="panel theory">
+  <div>
+    <h2>Откуда берётся давление</h2>
+    <p>Молекула массой <span class="f">m₀</span> упруго ударяется о поршень, и проекция её скорости меняет знак. Поршень получает импульс</p>
+    <span class="f fb">Δp<sub>x</sub> = 2m₀|v<sub>x</sub>|</span>
+    <p>Программа складывает импульсы всех ударов за время <span class="f">τ</span> и делит на <span class="f">S·τ</span>. Это и есть показание манометра. Формула газового закона в этом расчёте не участвует.</p>
+    <p>Для сравнения проведена линия по уравнению Менделеева&nbsp;— Клапейрона:</p>
+    <span class="f fb">pV = νRT = NkT, &nbsp; p = NkT/V</span>
+    <h2>Почему оно не дрожит</h2>
+    <p>Удары случайны: за одно время <span class="f">τ</span> их чуть больше, за другое чуть меньше. Если за <span class="f">τ</span> в среднем приходит <span class="f">K</span> независимых ударов, относительное отклонение давления равно</p>
+    <span class="f fb">δ = σ<sub>p</sub>/p = √(4/π) / √K ≈ 1,13/√K</span>
+    <p>Число ударов <span class="f">K</span> пропорционально <span class="f">N</span>. Поэтому в 100 раз больше молекул&nbsp;— в 10 раз меньше дрожание.</p>
+    <p><strong>Настоящий манометр.</strong> Возьмём датчик площадью 1 см² и время 1 мс. При 1 атм и 300 К по нему ударит около 2,9·10<sup>20</sup> молекул азота. Если считать удары независимыми, дрожание получится порядка 10<sup>−8</sup> %. Заметить его нельзя.</p>
+  </div>
+  <div>
+    <h2>Что в модели точно, а что упрощено</h2>
+    <ul>
+      <li>Размеры, массы, скорости, температура и давление даны в реальных единицах. Сосуд&nbsp;— труба квадратного сечения 100 × 100 нм, с одной стороны её закрывает поршень.</li>
+      <li>Молекулы движутся в трёх измерениях. Между стенками они летят равномерно и прямолинейно, момент каждого удара вычисляется точно.</li>
+      <li>Газ идеальный: молекулы считаются точками и друг с другом не сталкиваются. При 1 атм длина свободного пробега азота около 70 нм, так что в настоящем газе столкновения были бы. На среднее давление идеального газа они не влияют: суммарный импульс и энергия при них сохраняются.</li>
+      <li>Поршень гладкий, удары о него упругие. Остальные пять стенок&nbsp;— термостат: молекула отлетает от них со случайной скоростью, которая соответствует температуре <span class="f">T</span>.</li>
+      <li>Поршень можно передвинуть ползунком, но во время измерения он закреплён. При движении ползунков газ сразу переходит в новое равновесное состояние.</li>
+      <li>Молекулы нарисованы крупнее настоящих. Диаметр настоящих&nbsp;— примерно от 0,26 нм у гелия до 0,4 нм у углекислого газа, это в 250–400 раз меньше ширины сосуда.</li>
+      <li>Оценка дрожания выведена для независимых ударов. Если за время <span class="f">τ</span> молекула успевает удариться о поршень не один раз, удары связаны между собой, и измеренное дрожание меньше оценки, но не более чем на 13 %. Кроме того, в коротком опыте само дрожание измерено с заметной случайной погрешностью.</li>
+      <li>Погрешность среднего указана как ±1σ. Примерно в трети опытов расхождение с теорией окажется больше неё, и это нормально.</li>
+      <li>Стрелка и график рассчитаны на давление до 3,5·NkT/V. Более высокие пики отмечены треугольниками у верхнего края графика, а манометр пишет «зашкалило».</li>
+    </ul>
+  </div>
+</section>
+</div>
+
+<script>
+/*ENGINE-START*/
+// Единицы движка: длина — нм, время — нс, скорость — нм/нс = м/с, масса — кг
+const KB = 1.380649e-23, AMU = 1.66053907e-27, SIDE = 100, AREA = SIDE*SIDE*1e-18, NMAX = 25000;
+const GASES = [
+  {name:'Азот N₂', M:28.014}, {name:'Водород H₂', M:2.016}, {name:'Гелий He', M:4.0026},
+  {name:'Аргон Ar', M:39.948}, {name:'Углекислый газ CO₂', M:44.009}
+];
+let spare = null;
+function gauss(){
+  if(spare !== null){ const s = spare; spare = null; return s; }
+  const r = Math.sqrt(-2*Math.log(1-Math.random())), a = 2*Math.PI*Math.random();
+  spare = r*Math.sin(a); return r*Math.cos(a);
+}
+class Gas{
+  constructor(N,T,L,M){
+    for(const k of ['x','y','z','vx','vy','vz']) this[k] = new Float64Array(NMAX);
+    this.N=0; this.T=T; this.L=L; this.m=M*AMU; this.setN(N);
+  }
+  get s(){ return Math.sqrt(KB*this.T/this.m); }          // σ одной проекции скорости
+  get V(){ return AREA*this.L*1e-9; }                      // м³
+  get pTheory(){ return this.N*KB*this.T/this.V; }         // Па
+  hitRate(){ return this.N/this.L*this.s/Math.sqrt(2*Math.PI); } // ударов за нс
+  setN(N){
+    const s=this.s;
+    for(let i=this.N;i<N;i++){
+      this.x[i]=Math.random()*this.L; this.y[i]=Math.random()*SIDE; this.z[i]=Math.random()*SIDE;
+      this.vx[i]=s*gauss(); this.vy[i]=s*gauss(); this.vz[i]=s*gauss();
+    }
+    this.N=N;
+  }
+  scaleV(k){ for(let i=0;i<this.N;i++){ this.vx[i]*=k; this.vy[i]*=k; this.vz[i]*=k; } }
+  setT(T){ this.scaleV(Math.sqrt(T/this.T)); this.T=T; }
+  setM(M){ const m=M*AMU; this.scaleV(Math.sqrt(this.m/m)); this.m=m; }
+  setL(L){ const k=L/this.L; for(let i=0;i<this.N;i++) this.x[i]*=k; this.L=L; }
+  // Точное движение за dt. Возвращает импульс, переданный поршню; число ударов — this.hits
+  advance(dt,onHit){
+    const {x,vx,y,vy,z,vz,L,s,m}=this; let J=0,K=0;
+    const out=()=>s*Math.sqrt(-2*Math.log(1-Math.random()));   // нормальная скорость после стенки-термостата
+    for(let i=0;i<this.N;i++){
+      let rem=dt;
+      for(;;){
+        const tx=vx[i]>0 ? (L-x[i])/vx[i] : x[i]/-vx[i];
+        const ty=vy[i]>0 ? (SIDE-y[i])/vy[i] : y[i]/-vy[i];
+        const tz=vz[i]>0 ? (SIDE-z[i])/vz[i] : z[i]/-vz[i];
+        const t=Math.min(tx,ty,tz);                            // ближайший удар о стенку
+        if(t>=rem){ x[i]+=vx[i]*rem; y[i]+=vy[i]*rem; z[i]+=vz[i]*rem; break; }
+        x[i]+=vx[i]*t; y[i]+=vy[i]*t; z[i]+=vz[i]*t; rem-=t;
+        if(t===tx){
+          if(vx[i]>0){                                         // упругий удар о поршень
+            x[i]=L; J+=2*m*vx[i]; K++; vx[i]=-vx[i]; if(onHit) onHit(y[i],z[i]);
+          }else{ x[i]=0; vx[i]=out(); vy[i]=s*gauss(); vz[i]=s*gauss(); }
+        }else if(t===ty){
+          const up=vy[i]>0; y[i]=up?SIDE:0; vy[i]=up?-out():out(); vx[i]=s*gauss(); vz[i]=s*gauss();
+        }else{
+          const up=vz[i]>0; z[i]=up?SIDE:0; vz[i]=up?-out():out(); vx[i]=s*gauss(); vy[i]=s*gauss();
+        }
+      }
+    }
+    this.hits=K; return J;
+  }
+}
+const pressure = (J,tNs) => J/(AREA*tNs*1e-9);
+const noiseTheory = K => Math.sqrt(4/Math.PI/K);
+function measure(gas,tau,windows){                         // серия независимых отсчётов по τ
+  let n=0,mean=0,q=0;
+  for(let i=0;i<windows;i++){ const p=pressure(gas.advance(tau),tau); n++; const d=p-mean; mean+=d/n; q+=d*(p-mean); }
+  return {mean, sd:Math.sqrt(q/(n-1))};
+}
+/*ENGINE-END*/
+
+const $ = id => document.getElementById(id);
+const BIN=0.002, SPAN=1000;                                // шаг записи 2 пс, на графике 2 нс
+const st={gas:0,W:50,rate:0.2,run:true,yaw:0.5,pitch:0.3};
+const gas=new Gas(10,300,100,GASES[0].M);
+const hist=new Float64Array(SPAN), hTh=new Float64Array(SPAN), imp=new Float64Array(SPAN);
+let head=0, now=0, carry=0, last=0, flashes=[], series=[], log=[], anim=null, seriesKey='';
+let stat;
+function resetStat(){ stat={J:0,t:0,K:0,wJ:0,wn:0,n:0,mean:0,q:0}; }
+resetStat();
+
+function step(draw){
+  const J=gas.advance(BIN, draw ? (y,z)=>{ if(flashes.length<350) flashes.push([y,z,1]); } : null);
+  imp[head]=J; let sum=0; for(let i=0;i<st.W;i++) sum+=imp[(head-i+SPAN)%SPAN];
+  now=pressure(sum,st.W*BIN); hist[head]=now; hTh[head]=gas.pTheory; head=(head+1)%SPAN;
+  stat.J+=J; stat.K+=gas.hits; stat.t+=BIN; stat.wJ+=J;
+  if(++stat.wn>=st.W){ const p=pressure(stat.wJ,st.W*BIN), d=p-stat.mean; stat.n++; stat.mean+=d/stat.n; stat.q+=d*(p-stat.mean); stat.wJ=0; stat.wn=0; }
+}
+const ru=(v,d=0)=>v.toLocaleString('ru-RU',{minimumFractionDigits:d,maximumFractionDigits:d,useGrouping:Math.abs(v)>=9999.5}).replace('-','−');
+const sig=v=>{ const a=Math.abs(v); return a===0?'0':ru(v, a>=100?0:a>=10?1:a>=1?2:3); };
+const pf=p=>p>=1000 ? sig(p/1000)+' кПа' : sig(p)+' Па';
+const pc=v=>sig(v*100)+' %';
+const sliderToN=v=>{ const n=10*Math.pow(NMAX/10,v/1000); const d=Math.pow(10,Math.max(0,Math.floor(Math.log10(n))-1)); return Math.min(NMAX,Math.round(n/d)*d); };
+const nToSlider=n=>Math.round(1000*Math.log(n/10)/Math.log(NMAX/10));
+
+function syncControls(){
+  if(sliderToN(+$('sN').value)!==gas.N) $('sN').value=nToSlider(gas.N); $('oN').textContent=ru(gas.N);
+  $('sT').value=gas.T; $('oT').textContent=ru(gas.T)+' К ('+ru(gas.T-273.15)+' °C)';
+  $('sL').value=gas.L; $('oL').textContent=ru(gas.L)+' нм, V = '+ru(gas.L*SIDE*SIDE)+' нм³';
+  $('sW').value=st.W; $('oW').textContent=ru(st.W*BIN,2)+' нс';
+  $('sR').value=Math.round(100*Math.log(st.rate/0.02)/Math.log(50)); $('oR').textContent='1 с на экране = '+sig(st.rate)+' нс';
+  $('gas').value=st.gas;
+}
+function changed(manual){
+  resetStat(); syncControls();
+  if(!st.run){ st.stale=true; $('pauseHint').textContent='Опыт на паузе. Нажмите «Продолжить», чтобы измерить давление в новых условиях.'; }
+  if(manual){ anim=null; document.querySelectorAll('#presets button').forEach(b=>b.setAttribute('aria-pressed','false')); $('note').textContent='Свои условия. Измерение началось заново: среднее и дрожание считаются с этого момента.'; }
+}
+GASES.forEach((g,i)=>$('gas').add(new Option(g.name+', M = '+ru(g.M,1)+' г/моль',i)));
+$('sN').oninput=e=>{ gas.setN(sliderToN(+e.target.value)); changed(true); };
+$('sT').oninput=e=>{ gas.setT(+e.target.value); changed(true); };
+$('sL').oninput=e=>{ gas.setL(+e.target.value); changed(true); };
+$('sW').oninput=e=>{ st.W=+e.target.value; changed(true); };
+$('sR').oninput=e=>{ st.rate=0.02*Math.pow(50,e.target.value/100); syncControls(); };
+$('gas').onchange=e=>{ st.gas=+e.target.value; gas.setM(GASES[st.gas].M); changed(true); };
+
+const PRESETS=[
+  ['10 молекул',{N:10},'Молекул мало, удары редкие. Стрелка мечется, иногда падает до нуля. О каком-то одном значении давления в отдельный момент говорить трудно.'],
+  ['100 молекул',{N:100},'Молекул в 10 раз больше. Давление ещё сильно прыгает, но уже держится около оранжевой линии.'],
+  ['1000 молекул',{N:1000},'Толчки начинают сливаться. По сравнению с 10 молекулами дрожание меньше в 10 раз.'],
+  ['10 000 молекул',{N:10000},'Почти ровная линия. Каждая молекула по-прежнему движется случайно, но случайности взаимно сглаживаются.'],
+  ['Азот при 1 атм',{N:24463},'Столько молекул азота находится в кубике с ребром 100 нм при 300 К и нормальном атмосферном давлении, 101,3 кПа.'],
+  ['Нагрели вдвое',{N:1000,T:600},'1000 молекул при 600 К вместо 300 К. Давление выросло вдвое, с 4,14 до 8,28 кПа: удары стали и сильнее, и чаще.'],
+  ['Сжали вдвое',{N:1000,L:50},'1000 молекул в половине объёма при той же температуре. Давление тоже выросло вдвое, но сила отдельных ударов не изменилась: они стали вдвое чаще.'],
+  ['Гелий',{N:1000,g:2},'1000 молекул гелия, 300 К. Атомы лёгкие и быстрые: бьют чаще, но слабее. Среднее давление такое же, как у азота, а дрожит оно меньше.'],
+  ['Углекислый газ',{N:1000,g:4},'1000 молекул углекислого газа, 300 К. Они тяжёлые и медленные: бьют реже, но сильнее. Среднее давление то же, 4,14 кПа.'],
+  ['Инертный манометр',{N:100,W:100},'100 молекул, но манометр усредняет вдвое дольше, 0,2 нс. Показания ровнее, хотя газ тот же.']
+];
+PRESETS.forEach(([name,o,text],i)=>{
+  const b=document.createElement('button'); b.textContent=name; b.setAttribute('aria-pressed','false');
+  b.onclick=()=>{
+    document.querySelectorAll('#presets button').forEach(q=>q.setAttribute('aria-pressed',String(q===b)));
+    $('note').textContent=text; st.gas=o.g||0; st.W=o.W||50; gas.setM(GASES[st.gas].M); gas.setN(o.N);
+    anim={T0:gas.T,L0:gas.L,T:o.T||300,L:o.L||100,k:0}; changed(false);
+  };
+  $('presets').append(b);
+});
+$('pause').onclick=e=>{ st.run=!st.run; e.target.textContent=st.run?'Пауза':'Продолжить'; if(st.run){ st.stale=false; $('pauseHint').textContent=''; } };
+$('resetStat').onclick=()=>resetStat();
+$('resetView').onclick=()=>{ st.yaw=0.5; st.pitch=0.3; };
+
+const curNoise=()=>stat.n>=10 ? Math.sqrt(stat.q/(stat.n-1))/gas.pTheory : null;
+function renderLog(){
+  $('log').innerHTML=log.length ? log.map(r=>'<tr>'+r.map(c=>'<td>'+c+'</td>').join('')+'</tr>').join('') : '<tr><td colspan="9">Записей пока нет. Проведите опыт и нажмите «Записать опыт».</td></tr>';
+}
+$('rec').onclick=()=>{
+  const d=curNoise(); if(d===null||anim) return;
+  const p=pressure(stat.J,stat.t), th=gas.pTheory;
+  log.push([GASES[st.gas].name,ru(gas.N),ru(gas.T),ru(gas.L*SIDE*SIDE),ru(st.W*BIN,2),sig(p),sig(th),pc(Math.abs(p/th-1)),pc(d)]); renderLog();
+};
+$('clr').onclick=()=>{ log=[]; renderLog(); }; renderLog();
+let seriesOn=false;
+$('series').onclick=async()=>{
+  const b=$('series'), msg=$('seriesMsg'), key=condKey(), tau=st.W*BIN, T=gas.T, L=gas.L, M=GASES[st.gas].M, WIN=400;
+  series=[]; seriesKey=key; seriesOn=true; b.disabled=true; msg.textContent='';
+  const pauseUI=()=>new Promise(r=>setTimeout(r,0));
+  outer: for(const N of [10,30,100,300,1000,3000,10000,20000,25000]){
+    const g=new Gas(N,T,L,M); let n=0, mean=0, q=0;
+    while(n<WIN){                                          // считаем короткими порциями, чтобы страница не замирала
+      const t0=performance.now();
+      while(n<WIN && performance.now()-t0<20){ const p=pressure(g.advance(tau),tau), d=p-mean; n++; mean+=d/n; q+=d*(p-mean); }
+      b.textContent='Измеряю: N = '+ru(N)+', '+Math.floor(100*n/WIN)+' %';
+      await pauseUI();
+      if(condKey()!==key){ series=[]; msg.textContent='Серия прервана: условия опыта изменились. Запустите её ещё раз.'; break outer; }
+    }
+    series.push([N,Math.sqrt(q/(WIN-1))/g.pTheory]);
+  }
+  seriesOn=false; b.textContent='Снять серию при 9 значениях N';
+};
+const condKey=()=>[gas.T,gas.L,st.gas,st.W].join();
+
+/* ---------- Рисование ---------- */
+let C={};
+function colors(){ const s=getComputedStyle(document.documentElement); for(const k of ['panel','ink','muted','line','measure','theory','hit','control','c0','c1','c2','c3','c4','piston','rod']) C[k]=s.getPropertyValue('--'+k).trim(); }
+colors(); matchMedia('(prefers-color-scheme:dark)').addEventListener('change',colors);
+function ctxOf(id){
+  const c=$(id), d=Math.min(devicePixelRatio||1,2), w=c.clientWidth, h=c.clientHeight;
+  if(c.width!==Math.round(w*d)||c.height!==Math.round(h*d)){ c.width=Math.round(w*d); c.height=Math.round(h*d); }
+  const g=c.getContext('2d'); g.setTransform(d,0,0,d,0,0); g.clearRect(0,0,w,h); g.font='13px "Avenir Next","Segoe UI",Roboto,Arial,sans-serif'; g.lineJoin='round'; return [g,w,h];
+}
+$('speedLegend').innerHTML='<span class="speeds">медленные '+[0,1,2,3,4].map(i=>'<i class="dot" style="background:var(--c'+i+')"></i>').join('')+' быстрые</span><span id="vq"></span><span><i class="dot" style="background:var(--c4);opacity:.3;border-radius:0"></i>стенки-термостат</span>';
+
+const TUBE=162, PLATE=9, ROD=136;                          // труба, толщина поршня и длина штока на рисунке, нм
+function drawBox(){
+  const [g,w,h]=ctxOf('box'), L=gas.L, D=520, X0=132;
+  const cy=Math.cos(st.yaw), sy=-Math.sin(st.yaw), cp=Math.cos(st.pitch), sp=-Math.sin(st.pitch);
+  // масштаб и сдвиг подбираются так, чтобы труба и шток (при самом большом L) всегда помещались
+  const bb=[1e9,-1e9,1e9,-1e9];
+  for(const [x,y,z] of [...[0,TUBE].flatMap(x=>[0,100].flatMap(y=>[0,100].map(z=>[x,y,z]))),[150+ROD+5,22,50],[150+ROD+5,78,50]]){
+    const a=x-X0,b=y-50,c=z-50, Z=-a*sy+c*cy, k=1/(D+b*sp+Z*cp), X=(a*cy+c*sy)*k, Y=-(b*cp-Z*sp)*k;
+    bb[0]=Math.min(bb[0],X); bb[1]=Math.max(bb[1],X); bb[2]=Math.min(bb[2],Y); bb[3]=Math.max(bb[3],Y);
+  }
+  const f=Math.min((w-28)/(bb[1]-bb[0]),(h-88)/(bb[3]-bb[2]),h/200*D), ox=w/2-f*(bb[0]+bb[1])/2, oy=40+(h-88)/2-f*(bb[2]+bb[3])/2;
+  const P=(x,y,z)=>{ x-=X0;y-=50;z-=50; const X=x*cy+z*sy, Z=-x*sy+z*cy, Y=y*cp-Z*sp, Q=y*sp+Z*cp, k=f/(D+Q); return [ox+X*k,oy-Y*k,k/f*D]; };
+  const cam=[X0+D*cp*sy, 50-D*sp, 50-D*cp*cy], u=f/D;       // положение глаза и пикселей в 1 нм
+  const poly=(pts,fill,al,stroke,lw)=>{ g.beginPath(); pts.forEach((q,i)=>{ const p=P(...q); i?g.lineTo(p[0],p[1]):g.moveTo(p[0],p[1]); }); g.closePath(); if(fill){ g.globalAlpha=al; g.fillStyle=fill; g.fill(); g.globalAlpha=1; } if(stroke){ g.strokeStyle=stroke; g.lineWidth=lw; g.stroke(); } };
+  const seg=(p,q,col,lw)=>{ const a=P(...p), b=P(...q); g.strokeStyle=col; g.lineWidth=lw; g.beginPath(); g.moveTo(a[0],a[1]); g.lineTo(b[0],b[1]); g.stroke(); };
+  // боковая стенка трубы между x=a и x=b
+  const wall=(i,a,b)=>[[[a,0,0],[b,0,0],[b,0,100],[a,0,100]],[[a,100,0],[b,100,0],[b,100,100],[a,100,100]],[[a,0,0],[b,0,0],[b,100,0],[a,100,0]],[[a,0,100],[b,0,100],[b,100,100],[a,100,100]]][i];
+  const front=[cam[1]<0,cam[1]>100,cam[2]<0,cam[2]>100], frontEnd=cam[0]<0;
+  const end=[[0,0,0],[0,100,0],[0,100,100],[0,0,100]];
+  const walls=isFront=>{
+    for(let i=0;i<4;i++) if(front[i]===isFront){ poly(wall(i,0,L),C.c4,isFront?0.035:0.11); poly(wall(i,L,TUBE),C.muted,isFront?0.04:0.10); }
+    if(frontEnd===isFront) poly(end,C.c4,isFront?0.05:0.16);
+    // ребро рисуем поверх газа, если к глазу обращена хотя бы одна из двух его стенок
+    const col=isFront?C.ink:C.muted, lw=isFront?1.8:1;
+    [[0,2,0,0],[0,3,0,100],[1,2,100,0],[1,3,100,100]].forEach(([p,q,y,z])=>{ if((front[p]||front[q])===isFront) seg([0,y,z],[TUBE,y,z],col,lw); });
+    [[0,[0,0],[0,100]],[1,[100,0],[100,100]],[2,[0,0],[100,0]],[3,[0,100],[100,100]]].forEach(([i,p,q])=>{
+      if((front[i]||frontEnd)===isFront) seg([0,...p],[0,...q],col,lw);
+      if((front[i]||cam[0]>TUBE)===isFront) seg([TUBE,...p],[TUBE,...q],col,lw);
+    });
+  };
+  const inner=cam[0]<L;                                     // видна ли сторона поршня, обращённая к газу
+  const rod=()=>{
+    const a=[L+PLATE,50,50], b=[L+ROD,50,50]; g.lineCap='round';
+    seg(a,b,C.ink,8*u); seg(a,b,C.rod,5.5*u);
+    seg([L+ROD,28,50],[L+ROD,72,50],C.ink,11*u); seg([L+ROD,28,50],[L+ROD,72,50],C.rod,8.5*u); g.lineCap='butt';
+  };
+  const plate=()=>{
+    const R=L+PLATE, sq=x=>[[x,0,0],[x,100,0],[x,100,100],[x,0,100]];
+    for(let i=0;i<4;i++) if(front[i]){ poly(wall(i,L,R),C.panel,1); poly(wall(i,L,R),C.piston,0.95,C.ink,1); }
+    if(inner||cam[0]>R){ const q=sq(inner?L:R); poly(q,C.panel,1); poly(q,C.piston,0.55,C.ink,1.4); }
+    if(inner){ g.fillStyle=C.theory;
+      for(const q of flashes){ const p=P(L,q[0],q[1]); g.globalAlpha=q[2]*0.85; g.beginPath(); g.arc(p[0],p[1],gas.N>300?2.2:4+(1-q[2])*9,0,7); g.fill(); } g.globalAlpha=1; }
+  };
+  walls(false);
+  if(inner){ rod(); plate(); }
+  const ref=Math.sqrt(3*KB*300/gas.m), r=gas.N<=30?4.5:gas.N<=300?3.2:gas.N<=3000?2:1.2, lists=[[],[],[],[],[]];
+  for(let i=0;i<gas.N;i++){ const v=Math.sqrt(gas.vx[i]**2+gas.vy[i]**2+gas.vz[i]**2)/ref; lists[v<.5?0:v<.8?1:v<1.1?2:v<1.5?3:4].push(i); }
+  lists.forEach((a,c)=>{ g.fillStyle=C['c'+c];
+    if(gas.N<=3000){ g.beginPath(); for(const i of a){ const p=P(gas.x[i],gas.y[i],gas.z[i]), q=r*p[2]; g.moveTo(p[0]+q,p[1]); g.arc(p[0],p[1],q,0,6.2832); } g.fill(); }
+    else for(const i of a){ const x=gas.x[i]-X0, y=gas.y[i]-50, z=gas.z[i]-50, Z=z*cy-x*sy, k=f/(D+y*sp+Z*cp); g.fillRect(ox+(x*cy+z*sy)*k-r/2,oy-(y*cp-Z*sp)*k-r/2,r,r); }
+  });
+  if(!inner){ plate(); rod(); }
+  walls(true);
+  // подписи и размер L
+  g.font='14px "Avenir Next","Segoe UI",Roboto,Arial,sans-serif'; g.fillStyle=C.ink; g.textAlign='center';
+  const label=(t,x,y)=>{ const m=g.measureText(t).width/2+4; x=Math.min(w-m,Math.max(m,x)); g.globalAlpha=.85; g.fillStyle=C.panel; g.fillRect(x-m,y-13,2*m,18); g.globalAlpha=1; g.fillStyle=C.ink; g.fillText(t,x,y); };
+  const topY=Math.min(...[0,TUBE].flatMap(x=>[0,100].flatMap(y=>[0,100].map(z=>P(x,y,z)[1]))));
+  const xm=L+PLATE/2, pt=[[0,50],[100,50],[50,0],[50,100]].map(([y,z])=>P(xm,y,z)).reduce((a,b)=>b[1]<a[1]?b:a), ly=Math.max(16,topY-14);
+  g.strokeStyle=C.ink; g.lineWidth=1; g.beginPath(); g.moveTo(pt[0],ly+5); g.lineTo(pt[0],pt[1]); g.stroke();
+  label('подвижный поршень (датчик давления)',pt[0],ly);
+  if(Math.abs(cy)>0.4){ const rp=P(L+ROD,28,50), rq=P(L+ROD,72,50); label('шток',rp[0],Math.max(rp[1],rq[1])+8*u+14); }
+  // размер L ставим у самого нижнего на экране ребра трубы, снаружи от неё
+  const [a,b]=[[0,0],[0,100],[100,0],[100,100]].map(([y,z])=>[P(0,y,z),P(L,y,z)]).reduce((p,q)=>q[0][1]+q[1][1]>p[0][1]+p[1][1]?q:p);
+  const n=Math.hypot(b[0]-a[0],b[1]-a[1])||1, e=[(b[0]-a[0])/n,(b[1]-a[1])/n], m=e[0]>=0?[-e[1],e[0]]:[e[1],-e[0]], t='L = '+ru(L)+' нм';
+  if(Math.abs(b[0]-a[0])>30){
+    const at=(p,d,s)=>[p[0]+m[0]*d+e[0]*s,p[1]+m[1]*d+e[1]*s], ln=(p,q)=>{ g.beginPath(); g.moveTo(...p); g.lineTo(...q); g.stroke(); };
+    g.strokeStyle=g.fillStyle=C.ink; ln(at(a,3,0),at(a,16,0)); ln(at(b,3,0),at(b,16,0)); ln(at(a,11,0),at(b,11,0));
+    for(const [p,d] of [[a,1],[b,-1]]){ g.beginPath(); g.moveTo(...at(p,11,0)); g.lineTo(...at(p,8,9*d)); g.lineTo(...at(p,14,9*d)); g.fill(); }
+    const c=at([(a[0]+b[0])/2,(a[1]+b[1])/2],22+Math.abs(m[0])*g.measureText(t).width/2,0); label(t,c[0],Math.min(h-5,c[1]+5));
+  }else label(t,w/2,h-8);
+}
+function drawDial(){
+  const [g,w,h]=ctxOf('dial'), th=gas.pTheory, max=3.5*th, cx=w/2, cy=h*0.62, R=Math.min(w*0.36,h*0.5), a0=Math.PI*0.85, a1=Math.PI*2.15;
+  const ang=p=>a0+(a1-a0)*Math.min(1,p/max), pt=(a,r)=>[cx+Math.cos(a)*r,cy+Math.sin(a)*r];
+  g.strokeStyle=C.line; g.lineWidth=10; g.beginPath(); g.arc(cx,cy,R,a0,a1); g.stroke();
+  const d=Math.min(1,noiseTheory(gas.hitRate()*st.W*BIN)); g.strokeStyle=C.theory; g.globalAlpha=.35; g.beginPath(); g.arc(cx,cy,R,ang(th*(1-d)),ang(th*(1+d))); g.stroke(); g.globalAlpha=1;
+  const u=max>=1000, k=u?1000:1; g.fillStyle=C.muted; g.textAlign='center'; g.textBaseline='middle';
+  const raw=max/k/4, e=Math.pow(10,Math.floor(Math.log10(raw))), q=[1,2,2.5,5,10].find(x=>x*e>=raw)*e;
+  g.strokeStyle=C.muted; g.lineWidth=1.5;
+  for(let p=0;p<=max/k+1e-9;p+=q){ const a=ang(p*k), A=pt(a,R-7),B=pt(a,R+7),T=pt(a,R+21); g.beginPath(); g.moveTo(...A); g.lineTo(...B); g.stroke(); g.fillText(p.toLocaleString('ru-RU',{maximumFractionDigits:2}),...T); }
+  g.strokeStyle=C.theory; g.lineWidth=3; let A=pt(ang(th),R-10),B=pt(ang(th),R+8); g.beginPath(); g.moveTo(...A); g.lineTo(...B); g.stroke();
+  if(!st.stale){ g.strokeStyle=C.measure; g.lineWidth=4; g.lineCap='round'; g.beginPath(); g.moveTo(cx,cy); g.lineTo(...pt(ang(now),R-12)); g.stroke(); g.lineCap='butt'; }
+  g.fillStyle=C.measure; g.beginPath(); g.arc(cx,cy,7,0,7); g.fill(); g.fillStyle=C.muted; g.fillText(u?'кПа':'Па',cx,cy+R*0.45); if(now>max&&!st.stale){ g.fillStyle=C.theory; g.fillText('зашкалило',cx,cy+R*0.45+19); } g.textBaseline='alphabetic';
+}
+function drawChart(){
+  const [g,w,h]=ctxOf('chart'), l=52,r=10,t=22,b=56, W=w-l-r,H=h-t-b, max=3.5*gas.pTheory, u=max>=1000?1000:1;
+  const X=i=>l+W*i/(SPAN-1), Y=p=>t+H-H*p/max;
+  const raw=max/u/4, e=Math.pow(10,Math.floor(Math.log10(raw))), q=[1,2,2.5,5,10].find(x=>x*e>=raw)*e;
+  g.strokeStyle=C.line; g.fillStyle=C.muted; g.lineWidth=1; g.textAlign='right';
+  for(let p=0;p<=max/u;p+=q){ const y=Y(p*u); g.beginPath(); g.moveTo(l,y); g.lineTo(w-r,y); g.stroke(); g.fillText(p.toLocaleString('ru-RU',{maximumFractionDigits:2}),l-7,y+4); }
+  g.textAlign='left'; g.fillText(u===1000?'p, кПа':'p, Па',4,13);
+  let mx=0; for(let i=0;i<SPAN;i++) mx=Math.max(mx,imp[i]);
+  g.strokeStyle=C.hit; g.beginPath(); for(let i=0;i<SPAN;i++){ const j=imp[(head+i)%SPAN]; if(j>0){ g.moveTo(X(i),h-22); g.lineTo(X(i),h-22-26*j/mx); } } g.stroke();
+  g.save(); g.beginPath(); g.rect(l,t-2,W,H+4); g.clip();
+  for(const [a,c,lw] of [[hTh,C.theory,2],[hist,C.measure,2.2]]){ g.strokeStyle=c; g.lineWidth=lw; g.beginPath(); for(let i=0;i<SPAN;i++){ const y=Y(a[(head+i)%SPAN]); i?g.lineTo(X(i),y):g.moveTo(X(i),y); } g.stroke(); }
+  g.restore(); g.fillStyle=C.theory;
+  for(let i=0,s0=-1;i<=SPAN;i++){ const over=i<SPAN&&hist[(head+i)%SPAN]>max; if(over&&s0<0) s0=i; if(!over&&s0>=0){ const x=X((s0+i-1)/2); g.beginPath(); g.moveTo(x,t-10); g.lineTo(x-5,t-2); g.lineTo(x+5,t-2); g.fill(); s0=-1; } }
+  g.fillStyle=C.muted; g.textAlign='left'; g.fillText('−2 нс',l,h-5); g.textAlign='center'; g.fillText('−1 нс',l+W/2,h-5); g.textAlign='right'; g.fillText('сейчас',w-r,h-5);
+}
+function drawNoise(){
+  const [g,w,h]=ctxOf('noise'), l=58,r=14,t=22,b=36,W=w-l-r,H=h-t-b, X=n=>l+W*(Math.log10(n)-1)/(Math.log10(30000)-1), Y=d=>t+H*(Math.log10(5)-Math.log10(d))/(Math.log10(5)-Math.log10(0.003));
+  g.strokeStyle=C.line; g.fillStyle=C.muted; g.textAlign='right';
+  for(const d of [1,.1,.01]){ g.beginPath(); g.moveTo(l,Y(d)); g.lineTo(w-r,Y(d)); g.stroke(); g.fillText(ru(d*100)+' %',l-7,Y(d)+4); }
+  g.textAlign='center'; for(const n of [10,100,1000,10000]){ g.beginPath(); g.moveTo(X(n),t); g.lineTo(X(n),t+H); g.stroke(); g.fillText(ru(n),X(n),h-19); }
+  g.textAlign='left'; g.fillText('дрожание δ',4,13); g.textAlign='right'; g.fillText('число молекул N',w-r,h-3);
+  const K1=gas.hitRate()/gas.N*st.W*BIN; g.save(); g.beginPath(); g.rect(l,t,W,H); g.clip();
+  g.strokeStyle=C.theory; g.lineWidth=2; g.beginPath(); g.moveTo(X(10),Y(noiseTheory(K1*10))); g.lineTo(X(30000),Y(noiseTheory(K1*30000))); g.stroke();
+  const dot=(n,d,c,R)=>{ g.fillStyle=c; g.beginPath(); g.arc(X(n),Y(d),R,0,7); g.fill(); };
+  for(const [n,d] of series) dot(n,d,C.measure,5); g.restore(); const d=curNoise(); if(d) dot(gas.N,d,C.c4,6);
+}
+function readouts(){
+  const th=gas.pTheory; $('rP').textContent=st.stale?'пауза':pf(now); $('rTh').textContent=pf(th);
+  if(stat.n>=10){ const p=pressure(stat.J,stat.t), e=Math.sqrt(stat.q/(stat.n-1)/stat.n); $('rA').textContent=pf(p); $('rE').textContent=pc(Math.abs(p/th-1)); $('rS').textContent=pc(e/th); $('rD').textContent=pc(curNoise()); }
+  else for(const k of ['rA','rE','rS','rD']) $(k).textContent=st.stale?'пауза':'набираю данные';
+  const K=gas.hitRate()*st.W*BIN; $('rK').textContent=stat.n>=10 ? sig(stat.K/stat.t*st.W*BIN) : '≈ '+sig(K);
+  $('rDt').textContent=pc(noiseTheory(K)); $('rTime').textContent=ru(stat.t,1)+' нс'; $('rec').disabled=stat.n<10||!!anim; $('series').disabled=seriesOn||!!anim;
+  $('vq').innerHTML='v<sub>кв</sub> = '+ru(Math.sqrt(3)*gas.s)+' м/с';
+}
+const cv=$('box'); let drag=null;
+cv.onpointerdown=e=>{ drag=[e.clientX,e.clientY]; cv.setPointerCapture(e.pointerId); };
+cv.onpointermove=e=>{ if(!drag) return; st.yaw+=(e.clientX-drag[0])*0.008; st.pitch=Math.max(-1.3,Math.min(1.3,st.pitch+(e.clientY-drag[1])*0.008)); drag=[e.clientX,e.clientY]; };
+cv.onpointerup=cv.onpointercancel=()=>drag=null;
+
+let slow=0;
+function frame(ts){
+  const dt=Math.min(0.05,(ts-(last||ts))/1000); last=ts;
+  if(anim){ anim.k=Math.min(1,anim.k+dt/0.7); const e=anim.k*anim.k*(3-2*anim.k); gas.setT(anim.T0+(anim.T-anim.T0)*e); gas.setL(anim.L0+(anim.L-anim.L0)*e); if(anim.k>=1){ gas.setT(anim.T); gas.setL(anim.L); anim=null; } changed(false); }
+  if(series.length && seriesKey!==condKey()) series=[];
+  if(st.run){ carry+=dt*st.rate/BIN; let n=Math.min(25,Math.floor(carry)); carry-=Math.floor(carry); while(n-->0) step(true); }
+  if(st.run) flashes=flashes.filter(q=>(q[2]-=dt*(gas.N>300?9:3))>0);
+  drawBox(); drawDial(); drawChart();
+  if(ts-slow>200){ slow=ts; readouts(); drawNoise(); }
+  requestAnimationFrame(frame);
+}
+$('presets').firstChild.click(); anim=null;
+for(let i=0;i<SPAN+st.W;i++) step(false);
+resetStat(); syncControls(); readouts(); requestAnimationFrame(frame);
+</script>
+</body>
+</html>
