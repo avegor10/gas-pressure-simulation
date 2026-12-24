@@ -52,7 +52,9 @@ button.main,button[aria-pressed=true],button[aria-selected=true]{background:var(
 .legend{display:flex;flex-wrap:wrap;gap:.1rem 1rem;font-size:.88rem;color:var(--muted);margin-top:.2rem}
 .legend i{display:inline-block;width:1.1rem;height:.25rem;vertical-align:middle;margin-right:.4rem}
 .legend i.dot{width:.6rem;height:.6rem;border-radius:50%}
-.speeds{display:inline-flex;gap:.3rem;align-items:center}.speeds i.dot{margin:0}
+.speedHead{display:flex;flex-wrap:wrap;justify-content:space-between;gap:0 1rem;width:100%}
+.bar{display:flex;width:100%;height:.6rem;border-radius:.3rem;overflow:hidden}.bar b{flex:1}
+.cuts{position:relative;width:100%;height:1.25rem}.cuts span{position:absolute;transform:translateX(-50%);white-space:nowrap}
 .row{display:flex;flex-wrap:wrap;gap:.45rem;align-items:center}
 .pBox .row{margin-top:.4rem}
 .ctls{display:grid;grid-template-columns:minmax(0,1fr);gap:.45rem 1.4rem}
@@ -378,7 +380,10 @@ function ctxOf(id){
   if(c.width!==Math.round(w*d)||c.height!==Math.round(h*d)){ c.width=Math.round(w*d); c.height=Math.round(h*d); }
   const g=c.getContext('2d'); g.setTransform(d,0,0,d,0,0); g.clearRect(0,0,w,h); g.font='13px "Avenir Next","Segoe UI",Roboto,Arial,sans-serif'; g.lineJoin='round'; return [g,w,h];
 }
-$('speedLegend').innerHTML='<span class="speeds">медленные '+[0,1,2,3,4].map(i=>'<i class="dot" style="background:var(--c'+i+')"></i>').join('')+' быстрые</span><span id="vq"></span>';
+$('speedLegend').innerHTML='<div class="speedHead"><span>Скорость молекул, м/с</span><span id="vq"></span></div><div class="bar">'+[0,1,2,3,4].map(i=>'<b style="background:var(--c'+i+')"></b>').join('')+'</div><div class="cuts" id="cuts"></div>';
+// границы цветов: круглые числа около 0,5; 0,8; 1,1 и 1,5 среднеквадратичной скорости этого газа при 300 К
+const speedCuts=()=>[.5,.8,1.1,1.5].map(k=>Math.round(k*Math.sqrt(3*KB*300/gas.m)/10)*10);
+let cutsShown='';
 
 const TUBE=162, PLATE=9, ROD=136;                          // труба, толщина поршня и длина штока на рисунке, нм
 function drawBox(){
@@ -425,8 +430,8 @@ function drawBox(){
   };
   walls(false);
   if(inner){ rod(); plate(); }
-  const ref=Math.sqrt(3*KB*300/gas.m), r=gas.N<=30?4.5:gas.N<=300?3.2:gas.N<=3000?2:1.2, lists=[[],[],[],[],[]];
-  for(let i=0;i<gas.N;i++){ const v=Math.sqrt(gas.vx[i]**2+gas.vy[i]**2+gas.vz[i]**2)/ref; lists[v<.5?0:v<.8?1:v<1.1?2:v<1.5?3:4].push(i); }
+  const sc=speedCuts(), r=gas.N<=30?4.5:gas.N<=300?3.2:gas.N<=3000?2:1.2, lists=[[],[],[],[],[]];
+  for(let i=0;i<gas.N;i++){ const v=Math.sqrt(gas.vx[i]**2+gas.vy[i]**2+gas.vz[i]**2); lists[v<sc[0]?0:v<sc[1]?1:v<sc[2]?2:v<sc[3]?3:4].push(i); }
   lists.forEach((a,c)=>{ g.fillStyle=C['c'+c];
     if(gas.N<=3000){ g.beginPath(); for(const i of a){ const p=P(gas.x[i],gas.y[i],gas.z[i]), q=r*p[2]; g.moveTo(p[0]+q,p[1]); g.arc(p[0],p[1],q,0,6.2832); } g.fill(); }
     else for(const i of a){ const x=gas.x[i]-X0, y=gas.y[i]-50, z=gas.z[i]-50, Z=z*cy-x*sy, k=f/(D+y*sp+Z*cp); g.fillRect(ox+(x*cy+z*sy)*k-r/2,oy-(y*cp-Z*sp)*k-r/2,r,r); }
@@ -491,7 +496,8 @@ function readouts(){
   else for(const k of ['rA','rE','rS','rD']) $(k).textContent=st.stale?'пауза':'измеряю…';
   const K=gas.hitRate()*st.W*BIN; $('rK').textContent=stat.n>=10 ? sig(stat.K/stat.t*st.W*BIN) : '≈ '+sig(K);
   $('rDt').textContent=pc(noiseTheory(K)); $('rTime').textContent=ru(stat.t,1)+' нс'; $('rec').disabled=stat.n<10||!!anim; $('series').disabled=seriesOn||!!anim;
-  $('vq').textContent='среднеквадратичная скорость '+ru(Math.sqrt(3)*gas.s)+' м/с';
+  $('vq').textContent='среднеквадратичная скорость: '+ru(Math.sqrt(3)*gas.s)+' м/с';
+  const ct=speedCuts().join(); if(ct!==cutsShown){ cutsShown=ct; $('cuts').innerHTML=speedCuts().map((v,i)=>'<span style="left:'+20*(i+1)+'%">'+ru(v)+'</span>').join(''); }
 }
 const cv=$('box'); let drag=null;
 cv.onpointerdown=e=>{ drag=[e.clientX,e.clientY]; cv.setPointerCapture(e.pointerId); };
